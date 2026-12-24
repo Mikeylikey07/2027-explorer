@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 Explorer</title>
+<meta name="description" content="Michael's 2027, file-explorer style: life areas plus an automatic Coming Up branch.">
+<style>
+:root{
+  --bg:#0c1210; --panel:#14201b; --card:#182820; --card2:#1d3228;
+  --ink:#eef6f0; --muted:#9db8a9; --line:#2e4a3c;
+  --gold:#e3b341; --green:#2fbf71; --cyan:#39c2d7; --danger:#e5534b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background-image:radial-gradient(circle,#22392e 1.2px,transparent 1.3px);
+  background-size:26px 26px;}
+header{padding:18px 20px 6px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{margin:0;font-size:26px;letter-spacing:.3px}
+h1 .yr{color:var(--gold)}
+.tag{color:var(--muted);font-size:13px;width:100%}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px}
+.controls input[type=search]{background:var(--panel);border:1px solid var(--line);color:var(--ink);
+  border-radius:10px;padding:9px 12px;font-size:15px;min-width:200px}
+button{background:var(--panel);border:1px solid var(--line);color:var(--ink);
+  border-radius:10px;padding:9px 13px;font-size:14px;cursor:pointer}
+button:hover{border-color:var(--green)}
+label.past{color:var(--muted);font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+main{overflow:auto;padding:16px 20px 60px;-webkit-overflow-scrolling:touch}
+.node{display:flex;align-items:flex-start;gap:0;margin:7px 0}
+.card{background:linear-gradient(160deg,var(--card2),var(--card));
+  border:1.5px solid var(--line);border-radius:13px;padding:10px 12px;
+  min-width:190px;max-width:270px;cursor:pointer;flex:none;position:relative;
+  box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.card:hover{border-color:var(--green)}
+.card .t{font-weight:650;font-size:15.5px;line-height:1.25;padding-right:52px}
+.card .n{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.35}
+.card .d{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:650;
+  color:#0c1210;background:var(--gold);border-radius:20px;padding:2px 9px}
+.card .d.soon{background:var(--cyan)}
+.card .d.past{background:#5a6b61;color:#dfe9e2}
+.card.done{opacity:.55}
+.card.done .t{text-decoration:line-through}
+.card .tools{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.card .tools button{padding:2px 7px;font-size:12.5px;border-radius:8px;background:rgba(0,0,0,.25)}
+.card .chev{color:var(--gold);font-weight:700}
+.root>.card{min-width:230px;padding:18px 20px;border-color:var(--gold);border-width:2px}
+.root>.card .t{font-size:34px;color:var(--gold)}
+.branch>.card{border-color:var(--green)}
+.comingup>.card{border-color:var(--cyan)}
+.comingup>.card .t{color:var(--cyan)}
+.kids{display:none;flex-direction:column;margin-left:34px;padding-left:22px;
+  border-left:2px solid var(--line);position:relative}
+.node.open>.kids{display:flex}
+.kids>.node{position:relative}
+.kids>.node::before{content:"";position:absolute;left:-24px;top:26px;width:24px;
+  border-top:2px solid var(--line)}
+.count{color:var(--muted);font-size:11.5px;font-weight:500}
+.hidden-node{display:none}
+dialog{background:var(--panel);color:var(--ink);border:1.5px solid var(--green);
+  border-radius:16px;padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 14px;font-size:19px}
+dialog label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+dialog input[type=text],dialog input[type=date],dialog textarea{
+  width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);
+  border-radius:10px;padding:10px;font-size:15px;font-family:inherit}
+dialog .row{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+dialog .row .spacer{flex:1}
+.primary{background:var(--green);color:#08130d;border-color:var(--green);font-weight:700}
+.danger{color:var(--danger);border-color:var(--danger)}
+footer{color:var(--muted);font-size:12.5px;padding:0 20px 30px;line-height:1.6}
+@media (max-width:640px){
+  .card{min-width:160px;max-width:210px}
+  .root>.card{min-width:190px}
+  .kids{margin-left:18px;padding-left:14px}
+  .kids>.node::before{left:-16px;width:16px}
+  h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="yr">2027</span> Explorer</h1>
+  <div class="tag">File-explorer style. Tap a card and its children pop out. Tap again to collapse. Coming Up sorts every dated card soonest first, so the site remembers dates for you.</div>
+</header>
+<div class="controls">
+  <input type="search" id="search" placeholder="Search cards..." aria-label="Search cards">
+  <button id="expandAll" type="button">Expand all</button>
+  <button id="collapseAll" type="button">Collapse all</button>
+  <label class="past"><input type="checkbox" id="showPast"> Show past dates in Coming Up</label>
+  <button id="reset" type="button">Reset to seed</button>
+</div>
+<main id="canvas" aria-label="2027 card tree"></main>
+<footer>
+  Edits save in this browser only (localStorage). Phone edits and computer edits do not sync.
+  Reset to seed restores the original cards on this device.
+</footer>
+
+<dialog id="editor">
+  <h2 id="edTitle">Edit card</h2>
+  <label for="fTitle">Title</label>
+  <input type="text" id="fTitle">
+  <label for="fNote">Note</label>
+  <textarea id="fNote" rows="2"></textarea>
+  <label for="fDate">Date (optional)</label>
+  <input type="date" id="fDate">
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px">
+    <input type="checkbox" id="fDone"> Done
+  </label>
+  <div class="row">
+    <button id="edDelete" type="button" class="danger">Delete</button>
+    <div class="spacer"></div>
+    <button id="edCancel" type="button">Cancel</button>
+    <button id="edSave" type="button" class="primary">Save</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const KEY = "2027-explorer-v1";
+let seq = 0;
+function n(title, note, date, children){
+  return {id:"n"+(++seq), title:title, note:note||"", date:date||"", done:false, open:false, children:children||[]};
+}
+function seed(){
+  seq = 0;
+  const root = n("2027", "Tap a branch. Everything has one home, dates sort themselves in Coming Up.", "", [
+    n("School", "Spring 2027, Texas Baptist College", "", [
+      n("SCMW Applied Lesson Schedule Form", "Send to SCMW@swbts.edu", "2027-01-04"),
+      n("Winter housing ends", "", "2027-01-13"),
+      n("Spring tuition due", "", "2027-01-17"),
+      n("Spring classes start", "", "2027-01-18"),
+      n("Hermeneutics"),
+      n("English II"),
+      n("TBC Choir"),
+      n("Great Books of the 20th Century"),
+      n("Old Testament I"),
+      n("Semester ends", "", "2027-05-07")
+    ]),
+    n("Writing", "Books, songs, and the blog", "", [
+      n("SBCMC demo to Dr. Cheesman", "Phone voice memo, then polish", "2027-01-01"),
+      n("SBCMC portal closes", "Songwriting competition submission", "2027-01-08"),
+      n("TidalPrism Book Six", "Placeholder title: The Price of Waiting"),
+      n("Tidevault Book Two", "The Blood Remembers. Canonical source decision still open"),
+      n("Summer Dawn Book Two starts", "", "2027-03-16"),
+      n("Thoughts @ Twelve", "Late-night blog series")
+    ]),
+    n("Faith", "Ministry formation", "", [
+      n("Game night", "Tentative, check venue", "2027-01-16"),
+      n("The Forge", "Bible study. A crucible, not a social club"),
+      n("Devotional"),
+      n("Traveling Pastor vision", "Ministry on the road, worship music, then a permanent church")
+    ]),
+    n("Music", "Sonic medicine", "", [
+      n("Malik Jam", "Unbroken Spotify Jam since 2026-07-23"),
+      n("Album recovery", "100 tracks ready, awaiting the approve / hold / skip call"),
+      n("DJ Sunny daily show", "Playlist plus intro every morning")
+    ]),
+    n("Work and Money", "", "", [
+      n("Raising Cane's", "Certified Trainer, seasonal crew"),
+      n("Farmers Branch transfer", "Waiting on Tanner to reach out")
+    ]),
+    n("People", "Covenant loyalty", "", [
+      n("Grammy Board", "Rides, visits, house things, prayer, check-ins"),
+      n("North Star", "Malik, Jaz, Maelle, Solas"),
+      n("David and Michael Board", "Late-night check-ins and prayer"),
+      n("Shared Creative Board with Cherry")
+    ])
+  ]);
+  root.open = true;
+  return root;
+}
+let root;
+try{
+  const raw = localStorage.getItem(KEY);
+  root = raw ? JSON.parse(raw) : seed();
+  if(!root || !root.children) root = seed();
+}catch(e){ root = seed(); }
+// keep id sequence ahead of restored ids
+(function bump(node){
+  const m = /^n(\d+)$/.exec(node.id||"");
+  if(m) seq = Math.max(seq, parseInt(m[1],10));
+  (node.children||[]).forEach(bump);
+})(root);
+
+const canvas = document.getElementById("canvas");
+const searchEl = document.getElementById("search");
+const showPastEl = document.getElementById("showPast");
+let editing = null; // {node, isNew, parent}
+
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(root)); }catch(e){} }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtDate(iso){
+  const d = new Date(iso + "T12:00:00");
+  return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+}
+function todayIso(){
+  const d = new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function collectDated(node, branch, out){
+  (node.children||[]).forEach(c=>{
+    if(c.date && !c.done) out.push({node:c, branch:branch});
+    collectDated(c, branch, out);
+  });
+}
+function comingUpItems(){
+  const out = [];
+  root.children.forEach(b=>collectDated(b, b.title, out));
+  const t = todayIso();
+  return out
+    .filter(x=>showPastEl.checked || x.node.date >= t)
+    .sort((a,b)=>a.node.date < b.node.date ? -1 : a.node.date > b.node.date ? 1 : 0);
+}
+function matches(node, q){
+  if(!q) return true;
+  const hay = (node.title+" "+node.note+" "+node.date).toLowerCase();
+  if(hay.includes(q)) return true;
+  return (node.children||[]).some(c=>matches(c,q));
+}
+function cardEl(node, opts){
+  opts = opts || {};
+  const wrap = document.createElement("div");
+  wrap.className = "node" + (opts.cls ? " "+opts.cls : "");
+  const q = searchEl.value.trim().toLowerCase();
+  const kids = opts.kids || node.children || [];
+  const searching = !!q;
+  const isOpen = searching ? true : !!node.open;
+  if(isOpen && kids.length) wrap.classList.add("open");
+  if(q && !opts.alwaysShow && !matches(node,q)) wrap.classList.add("hidden-node");
+
+  const card = document.createElement("div");
+  card.className = "card" + (node.done ? " done" : "");
+  const t = todayIso();
+  let dateHtml = "";
+  if(node.date){
+    const cls = node.date < t ? "d past" : (node.date <= t ? "d soon" : "d");
+    dateHtml = '<span class="'+cls+'">'+esc(fmtDate(node.date))+"</span>";
+  }
+  const count = kids.length ? ' <span class="count">('+kids.length+")</span>" : "";
+  const chev = kids.length ? ' <span class="chev">'+(isOpen?"▾":"▸")+"</span>" : "";
+  card.innerHTML =
+    '<div class="tools">' +
+      (opts.noAdd ? "" : '<button type="button" data-act="add" title="Add card inside">+</button>') +
+      (opts.noEdit ? "" : '<button type="button" data-act="edit" title="Edit card">✎</button>') +
+    "</div>" +
+    '<div class="t">'+esc(node.title)+chev+count+"</div>" +
+    (node.note ? '<div class="n">'+esc(node.note)+"</div>" : "") +
+    (opts.branchLabel ? '<div class="n">in '+esc(opts.branchLabel)+"</div>" : "") +
+    dateHtml;
+  card.addEventListener("click", ev=>{
+    const act = ev.target.closest("button")?.dataset.act;
+    if(act === "edit"){ ev.stopPropagation(); openEditor(node, false, opts.parent||null); return; }
+    if(act === "add"){ ev.stopPropagation(); addChild(node); return; }
+    if(kids.length){ node.open = !node.open; save(); render(); }
+  });
+  wrap.appendChild(card);
+  if(kids.length){
+    const kc = document.createElement("div");
+    kc.className = "kids";
+    kids.forEach(c=>{
+      if(opts.comingUp){
+        kc.appendChild(cardEl(c.node, {branchLabel:c.branch, noAdd:true}));
+      }else{
+        kc.appendChild(cardEl(c, {parent:node}));
+      }
+    });
+    wrap.appendChild(kc);
+  }
+  return wrap;
+}
+function render(){
+  canvas.innerHTML = "";
+  const items = comingUpItems();
+  const cu = {id:"comingup", title:"Coming Up",
+    note: items.length ? items.length+" dated, soonest first" : "Nothing dated ahead. Add a date to any card.",
+    date:"", done:false, open: root._cuOpen !== false, children:[]};
+  const rootWrap = document.createElement("div");
+  rootWrap.className = "node root" + (root.open ? " open" : "");
+  const rootCard = cardEl(root, {cls:"", kids:[]}).querySelector(".card");
+  rootCard.addEventListener("click", ev=>{
+    if(ev.target.closest("button")) return;
+    root.open = !root.open; save(); render();
+  });
+  rootWrap.appendChild(rootCard);
+  if(root.open){
+    const kc = document.createElement("div");
+    kc.className = "kids";
+    const cuWrap = cardEl(cu, {cls:"branch comingup", kids:items, comingUp:true, noAdd:true, noEdit:true, alwaysShow:true});
+    cuWrap.querySelector(".card").addEventListener("click", ev=>{
+      if(ev.target.closest("button")) return;
+      root._cuOpen = !(root._cuOpen !== false); save(); render();
+    });
+    kc.appendChild(cuWrap);
+    root.children.forEach(b=>kc.appendChild(cardEl(b, {cls:"branch", parent:root})));
+    rootWrap.appendChild(kc);
+  }
+  canvas.appendChild(rootWrap);
+}
+function addChild(parent){
+  const child = n("New card", "", "");
+  parent.children = parent.children || [];
+  parent.children.push(child);
+  parent.open = true;
+  save(); render();
+  openEditor(child, true, parent);
+}
+const dlg = document.getElementById("editor");
+function openEditor(node, isNew, parent){
+  editing = {node:node, isNew:isNew, parent:parent};
+  document.getElementById("edTitle").textContent = isNew ? "New card" : "Edit card";
+  document.getElementById("fTitle").value = node.title;
+  document.getElementById("fNote").value = node.note || "";
+  document.getElementById("fDate").value = node.date || "";
+  document.getElementById("fDone").checked = !!node.done;
+  document.getElementById("edDelete").style.display = isNew ? "none" : "";
+  dlg.showModal();
+  document.getElementById("fTitle").select();
+}
+document.getElementById("edSave").addEventListener("click", ()=>{
+  if(!editing) return;
+  const node = editing.node;
+  node.title = document.getElementById("fTitle").value.trim() || "Untitled";
+  node.note = document.getElementById("fNote").value.trim();
+  node.date = document.getElementById("fDate").value;
+  node.done = document.getElementById("fDone").checked;
+  editing = null; save(); dlg.close(); render();
+});
+document.getElementById("edCancel").addEventListener("click", ()=>{
+  if(editing && editing.isNew && editing.parent){
+    editing.parent.children = editing.parent.children.filter(c=>c!==editing.node);
+    save();
+  }
+  editing = null; dlg.close(); render();
+});
+document.getElementById("edDelete").addEventListener("click", ()=>{
+  if(!editing) return;
+  const target = editing.node;
+  (function prune(node){
+    node.children = (node.children||[]).filter(c=>c!==target);
+    node.children.forEach(prune);
+  })(root);
+  editing = null; save(); dlg.close(); render();
+});
+function setAll(node, open){
+  node.open = open;
+  (node.children||[]).forEach(c=>setAll(c,open));
+}
+document.getElementById("expandAll").addEventListener("click", ()=>{ setAll(root,true); root._cuOpen=true; save(); render(); });
+document.getElementById("collapseAll").addEventListener("click", ()=>{ setAll(root,false); root.open=true; save(); render(); });
+document.getElementById("reset").addEventListener("click", ()=>{
+  if(confirm("Reset all cards on this device back to the original seed? Your edits here will be lost.")){
+    root = seed(); save(); render();
+  }
+});
+searchEl.addEventListener("input", render);
+showPastEl.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
